@@ -35,7 +35,7 @@ header h1 a{color:inherit;text-decoration:none}
 <header><div class="w"><h1><a href="#home">Mom's recipes</a></h1><nav class="row" style="flex:none;flex-wrap:nowrap;gap:8px"><a class="b" href="#add">Add</a><a class="b" href="#shopping" style="flex:none;padding-inline:10px;gap:0">Shopping&nbsp;<span id="count">0</span></a></nav></div></header>
 <div id="timers" aria-live="polite"></div>
 <style>
-main{padding-block:22px 70px}#back{padding-top:14px}#back+main{padding-top:18px}
+main{padding-block:22px 34px}#back{padding-top:14px}#back+main{padding-top:18px}
 #q{width:100%;min-height:50px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);padding:8px 14px;margin-bottom:12px}
 [data-cat],[data-sort]{min-height:44px;padding:6px 12px;font-size:15px}[aria-label='Sort recipes']{gap:8px;font-size:15px}
 .make{display:flex;justify-content:space-between;align-items:center;background:var(--lime);border-radius:10px;padding:14px 18px;margin-bottom:14px;color:inherit;text-decoration:none;font:700 19px Grandstander,sans-serif;min-height:52px}
@@ -71,6 +71,7 @@ label.b{min-height:52px;border:2px solid var(--red);background:var(--red);color:
 </style>
 <div class="w" id="back" hidden><a class="b" href="#home"><span aria-hidden="true">←</span> All recipes</a></div>
 <main class="w" id="app"></main>
+<footer class="w" id="foot" style="padding-bottom:calc(28px + env(safe-area-inset-bottom));text-align:center"><button data-act="share">Share App</button></footer>
 <div id="cook" role="dialog" aria-modal="true" aria-label="Cook mode" hidden></div>
 <div id="zoom" role="dialog" aria-modal="true" aria-label="Card photo" hidden></div>
 <div id="toast" role="status" hidden></div>
@@ -400,7 +401,7 @@ cookEl.innerHTML=`<div class="top"><b>${esc(r.n)}${n?`, step ${n} of ${r.steps.l
 :`<h2 style="font-size:32px">Get everything out first</h2>${r.gear?`<p style="margin-top:8px"><b>You'll need:</b> ${esc(r.gear)}.</p>`:''}<div style="margin-top:10px">${r.ing.map((i,j)=>`<label class="ck"><input type="checkbox" id="p-${j}" data-prep="${j}" ${cook.p?.includes(j)?'checked':''}><span><b>${esc(amt(i,k))}</b> ${esc(i[2])}${i[3]?` (${esc(i[3])})`:''}</span></label>`).join('')}</div>`}</div></div>
 <div class="bot">${n?'<button data-go="-1">Back</button>':''}<button class="go" data-go="1">${n==r.steps.length?'Done':n?'Next':'Start step 1'}</button></div>`;cookEl.querySelector('.top').after(T)};
 let homeY=0,was='home';
-const route=()=>{if(was=='home')homeY=scrollY;$('#zoom').hidden=true;const h=location.hash.slice(1),r=R.find(x=>x.id==h);r?detail(r):h=='shopping'?shopping():h=='add'?addView():h=='make'?makeView():home();was=r||['shopping','add','make'].includes(h)?h:'home';$('#back').hidden=was=='home';scrollTo(0,was=='home'?homeY:0)};
+const route=()=>{if(was=='home')homeY=scrollY;$('#zoom').hidden=true;const h=location.hash.slice(1),r=R.find(x=>x.id==h);r?detail(r):h=='shopping'?shopping():h=='add'?addView():h=='make'?makeView():home();was=r||['shopping','add','make'].includes(h)?h:'home';$('#back').hidden=was=='home';$('#foot').hidden=was!='home';scrollTo(0,was=='home'?homeY:0)};
 // ---- added and edited recipes. Stored per recipe in the database; an edit of a built-in one is stored under the same id
 const blob=id=>'/_blob/'+encodeURIComponent(id);
 const builtIn=r=>Array.from({length:r?.cards||0},(_,i)=>`${r.id}-${i+1}.jpg`);
@@ -521,7 +522,7 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=1;let checking=false;
+const APP=2;let checking=false;
 const busy2=()=>cook||timers.length||location.hash=='#add'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
 const checkUpdate=async()=>{if(checking)return;checking=true;try{const v=+((await(await fetch('./',{cache:'no-cache'})).text()).match(/const APP=(\d+)/)||[])[1];if(v>APP&&!busy2()&&sessionStorage.getItem('mr-tried')!=v){sessionStorage.setItem('mr-tried',v);location.reload()}}catch{}checking=false};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
@@ -535,7 +536,8 @@ setInterval(tick,500);
 let lock;const awake=async on=>{try{if(on)lock=await navigator.wakeLock?.request('screen');else{await lock?.release();lock=null}}catch{}};
 // ---- events
 let noteT={};
-const act={ideas:getIdeas,stopideas:()=>mCtl?.abort(),clearhave:()=>{Object.values(have).forEach(x=>setHave(x.t,false));makeView()},read,save:saveDraft,stop:()=>ctl?.abort(),type:()=>{err='';Object.assign(draft,{stage:'review',ing:draft.ing.length?draft.ing:[1,2,3].map(()=>({a:'',n:'',k:++dk})),steps:draft.steps.length?draft.steps:[{t:'',m:0}]});keep();addView()},
+const act={share:async()=>{const url=location.origin+location.pathname;try{if(navigator.share)return await navigator.share({title:"Mom's recipes",url})}catch(e){if(e.name=='AbortError')return}
+try{await navigator.clipboard.writeText(url);toast('Link copied. Paste it into a message.')}catch{toast(url)}},ideas:getIdeas,stopideas:()=>mCtl?.abort(),clearhave:()=>{Object.values(have).forEach(x=>setHave(x.t,false));makeView()},read,save:saveDraft,stop:()=>ctl?.abort(),type:()=>{err='';Object.assign(draft,{stage:'review',ing:draft.ing.length?draft.ing:[1,2,3].map(()=>({a:'',n:'',k:++dk})),steps:draft.steps.length?draft.steps:[{t:'',m:0}]});keep();addView()},
 ing:()=>{draft.ing.push({a:'',n:'',k:++dk});keep();addView();$('#ia-'+(draft.ing.length-1)).focus()},step:()=>{draft.steps.push({t:'',m:0});keep();addView();$('#st-'+(draft.steps.length-1)).focus()},
 drop:()=>{const D=draft,gone=unsaved(D.photos);draft=null;keep();err='';dropFiles(gone);location.hash=D.id||'home'},
 del:async()=>{const D=draft;if(!D.sureDel){D.sureDel=1;addView();const b=$('[data-act=del]');b.scrollIntoView({block:'center'});return b.focus()}
