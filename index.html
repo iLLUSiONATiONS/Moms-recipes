@@ -71,7 +71,7 @@ label.b{min-height:52px;border:2px solid var(--red);background:var(--red);color:
 </style>
 <div class="w" id="back" hidden><a class="b" href="#home"><span aria-hidden="true">←</span> All recipes</a></div>
 <main class="w" id="app"></main>
-<footer class="w" id="foot" style="padding-bottom:calc(28px + env(safe-area-inset-bottom));text-align:center"><button data-act="share">Share App</button></footer>
+<footer class="w" id="foot" style="padding-bottom:calc(28px + env(safe-area-inset-bottom));text-align:center"><button data-act="share">Share App</button><p class="soft" id="ver" style="margin-top:12px;font-size:13px"></p></footer>
 <div id="cook" role="dialog" aria-modal="true" aria-label="Cook mode" hidden></div>
 <div id="zoom" role="dialog" aria-modal="true" aria-label="Card photo" hidden></div>
 <div id="toast" role="status" hidden></div>
@@ -544,7 +544,7 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=3;let checking=false;
+const APP=4;$('#ver').textContent='Version '+APP;let checking=false;
 const busy2=()=>cook||timers.length||location.hash=='#add'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
 const checkUpdate=async()=>{if(checking)return;checking=true;try{const v=+((await(await fetch('./',{cache:'no-cache'})).text()).match(/const APP=(\d+)/)||[])[1];if(v>APP&&!busy2()&&sessionStorage.getItem('mr-tried')!=v){sessionStorage.setItem('mr-tried',v);location.reload()}}catch{}checking=false};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
