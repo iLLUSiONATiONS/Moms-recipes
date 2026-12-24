@@ -11,4 +11,4 @@ New cards are photographed in the Claude version of this app, which stores them 
 3. Save its display photos (the `img` ids), cropped to the card, as `<id>-1.jpg`, `<id>-2.jpg`. Strip location data. Set `cards` where `ADDED` is loaded.
 4. Add the photos to the list in `sw.js`, and raise `APP` in `index.html` by 1.
 
-Already copied: banana bread, chuck roast.
+Already copied: banana bread, chuck roast, hash browns (Copycat Cracker Barrel, taken straight from the card photos).
