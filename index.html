@@ -32,7 +32,7 @@ header h1 a{color:inherit;text-decoration:none}
 #timers div{display:flex;gap:12px;align-items:center;justify-content:space-between;padding-block:4px}#timers b{font-variant-numeric:tabular-nums;font-size:21px}
 #timers button{border-color:var(--bg);min-height:44px;padding:4px 12px}#timers .done{color:var(--gold)}
 </style>
-<header><div class="w"><h1><a href="#home">Mom's recipes</a></h1><nav class="row" style="flex:none;flex-wrap:nowrap;gap:8px"><a class="b" href="#shopping" style="flex:none;padding-inline:10px;gap:0">Shopping&nbsp;<span id="count">0</span></a></nav></div></header>
+<header><div class="w"><h1><a href="#home">Mom's recipes</a></h1><nav class="row" style="flex:none;flex-wrap:nowrap;gap:8px"><a class="b" id="addtop" href="#add" hidden>Add</a><a class="b" href="#shopping" style="flex:none;padding-inline:10px;gap:0">Shopping&nbsp;<span id="count">0</span></a></nav></div></header>
 <div id="timers" aria-live="polite"></div>
 <style>
 main{padding-block:22px 34px}#back{padding-top:14px}#back+main{padding-top:18px}
@@ -71,7 +71,7 @@ label.b{min-height:52px;border:2px solid var(--red);background:var(--red);color:
 </style>
 <div class="w" id="back" hidden><a class="b" href="#home"><span aria-hidden="true">←</span> All recipes</a></div>
 <main class="w" id="app"></main>
-<footer class="w" id="foot" style="padding-bottom:calc(28px + env(safe-area-inset-bottom));text-align:center"><button data-act="share">Share App</button><p class="soft" id="ver" style="margin-top:12px;font-size:13px"></p></footer>
+<footer class="w" id="foot" style="padding-bottom:calc(28px + env(safe-area-inset-bottom));text-align:center"><button data-act="share">Share App</button> <a class="b" href="#add">Add a recipe</a><p class="soft" id="ver" style="margin-top:12px;font-size:13px"></p></footer>
 <div id="cook" role="dialog" aria-modal="true" aria-label="Cook mode" hidden></div>
 <div id="zoom" role="dialog" aria-modal="true" aria-label="Card photo" hidden></div>
 <div id="toast" role="status" hidden></div>
@@ -231,7 +231,7 @@ ${r.src?'<p class="tag" style="margin-bottom:14px">Idea from Claude, not one of 
 ${r.gear?`<p style="margin-top:16px"><b>You'll need:</b> ${esc(r.gear)}.</p>`:''}</section>
 <section><h2>Steps</h2><ol class="steps">${r.steps.map(s=>`<li>${esc(s.t)}${s.add?' <span class="tag">Added, not on the card</span>':''}</li>`).join('')}</ol></section></div>
 ${r.ask.length?`<section class="ask"><h2>${r.src?'Good to know':'What the card leaves open'}</h2><ul>${r.ask.map(a=>`<li>${esc(a)}</li>`).join('')}</ul></section>`:''}
-<section style="margin-top:28px"><h2><label for="note">Your notes</label></h2><textarea id="note" data-id="${r.id}" placeholder="What worked, what to change, what Mom always did"></textarea></section>${docs[r.id]?`<div class="row" style="margin-top:22px"><button data-edit="${r.id}">Edit recipe</button></div>`:''}`;$('#note').value=notes[r.id]||''};
+<section style="margin-top:28px"><h2><label for="note">Your notes</label></h2><textarea id="note" data-id="${r.id}" placeholder="What worked, what to change, what Mom always did"></textarea></section>${docs[r.id]||open2()?`<div class="row" style="margin-top:22px"><button data-edit="${r.id}">Edit recipe</button></div>`:''}`;$('#note').value=notes[r.id]||''};
 const shopping=()=>{const e=Object.entries(shop),g={};e.forEach(([id,x])=>(g[x.r]??=[]).push([id,x]));
 app.innerHTML=`<h2 style="font-size:36px">Shopping list</h2>`+(e.length?Object.entries(g).map(([r,a])=>`<section style="margin-top:24px"><h3>${esc(r)}</h3>${a.map(([id,x])=>`<label class="ck"><input type="checkbox" id="s-${esc(id)}" data-item="${esc(id)}" ${x.done?'checked':''}><span>${esc(x.t)}</span></label>`).join('')}</section>`).join('')+`<div class="row" style="margin-top:22px"><button data-clear="done">Remove checked</button><button data-clear="all">Clear list</button></div>`:`<p style="margin:14px 0">Nothing here yet. Open a recipe and tap "Add to shopping list."</p><a class="b" href="#home">See recipes</a>`)};
 const drawCook=()=>{const T=$('#timers');$('header').after(T);ls.set('cook',cook);cookEl.hidden=!cook;document.body.style.overflow=cook?'hidden':'';if(!cook)return;
@@ -241,7 +241,7 @@ cookEl.innerHTML=`<div class="top"><b>${esc(r.n)}${n?`, step ${n} of ${r.steps.l
 :`<h2 style="font-size:32px">Get everything out first</h2>${r.gear?`<p style="margin-top:8px"><b>You'll need:</b> ${esc(r.gear)}.</p>`:''}<div style="margin-top:10px">${r.ing.map((i,j)=>`<label class="ck"><input type="checkbox" id="p-${j}" data-prep="${j}" ${cook.p?.includes(j)?'checked':''}><span><b>${esc(amt(i,k))}</b> ${esc(i[2])}${i[3]?` (${esc(i[3])})`:''}</span></label>`).join('')}</div>`}</div></div>
 <div class="bot">${n?'<button data-go="-1">Back</button>':''}<button class="go" data-go="1">${n==r.steps.length?'Done':n?'Next':'Start step 1'}</button></div>`;cookEl.querySelector('.top').after(T)};
 let homeY=0,was='home';
-const route=()=>{if(was=='home')homeY=scrollY;$('#zoom').hidden=true;const h=location.hash.slice(1),r=R.find(x=>x.id==h);r?detail(r):h=='shopping'?shopping():h=='add'&&docs[draft?.id]?addView():h=='make'?makeView():home();was=r||['shopping','make'].includes(h)||h=='add'&&docs[draft?.id]?h:'home';$('#back').hidden=was=='home';$('#foot').hidden=was!='home';scrollTo(0,was=='home'?homeY:0)};
+const route=()=>{if(was=='home')homeY=scrollY;$('#zoom').hidden=true;const h=location.hash.slice(1),r=R.find(x=>x.id==h);r?detail(r):h=='shopping'?shopping():h=='add'?(open2()||docs[draft?.id]?addView():codeView()):h=='make'?makeView():home();was=r||['shopping','make','add'].includes(h)?h:'home';$('#back').hidden=was=='home';$('#foot').hidden=was!='home';scrollTo(0,was=='home'?homeY:0)};
 // ---- added and edited recipes. Stored per recipe in the database; an edit of a built-in one is stored under the same id
 /* card photos people add are kept in this browser's own storage (IndexedDB) */
 const shots={},blob=id=>shots[id]||'';
@@ -273,6 +273,16 @@ const keep=()=>ls.set('draft',draft),fresh=()=>({stage:'photo',photos:[],n:'',c:
 const cap=async n=>n=='db'?{doc:()=>({set:async()=>{},delete:async()=>{}})}:n=='assets'?album:null;
 const baseOf=D=>BASE.find(b=>b.id==D.id),unsaved=ps=>ps.filter(p=>!(docs[draft?.id]?.photos||[]).some(x=>x.img==p.img));
 const thumbs=()=>`<div class="shots">${builtIn(baseOf(draft)).map(f=>`<figure><img src="${f}" alt="Original card"><figcaption class="soft" style="margin-top:6px">Mom's original card</figcaption></figure>`).join('')}${draft.photos.map((p,i)=>`<figure><img src="${files[p.img]?.url||blob(p.img)}" alt="Card photo ${i+1}"><button data-unshot="${i}">Remove</button></figure>`).join('')}</div>`;
+/* The Add screen opens with a code the owner gives out. Only its fingerprint is kept here. To change the code, replace CODE with
+   the SHA-256 of "moms-recipes:" + the new code in capitals; everyone who had the old one is then asked again. */
+const CODE='315528f8456c3a8d0f06fddb495e0559d2aef027361e4cb5d6fa5b2f535971d4';
+const open2=()=>ls.get('code','')==CODE;
+const showAdd=()=>$('#addtop').hidden=!open2();
+const codeView=()=>{app.innerHTML=`<h2 style="font-size:34px">Add a recipe</h2><p style="margin-top:10px">Enter the code to add your own recipes. If you don't have it, ask the person who shared this app.</p><form id="cf"><label class="fld" for="code">Code<input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" style="max-width:320px;display:block"></label><p id="cerr" role="alert" style="margin-top:10px;color:var(--red);font-weight:700"></p><button class="go" style="margin-top:10px">Continue</button></form>`};
+const tryCode=async()=>{const v=$('#code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v)return;
+const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('moms-recipes:'+v)),h=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+if(h!=CODE){$('#cerr').textContent="That code isn't right. Check it and try again.";$('#code').select();return}
+ls.set('code',h);showAdd();addView()};
 const addView=()=>{draft??=fresh();const D=draft,has=D.photos.length;
 if(busy){app.innerHTML=`<h2 style="font-size:34px">${busy}</h2><p style="margin-top:10px" role="status">${ctl?'This usually takes under a minute. The first time, Claude asks your permission to read photos.':'One moment.'}</p>${thumbs()}${ctl?'<button data-act="stop" style="margin-top:20px">Stop</button>':''}`;return}
 if(D.stage=='photo')Object.assign(D,{stage:'review',ing:[1,2,3].map(()=>({a:'',n:'',k:++dk})),steps:[{t:'',m:0}]});
@@ -371,7 +381,7 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=9;$('#ver').textContent='Version '+APP;let checking=false;
+const APP=10;$('#ver').textContent='Version '+APP;let checking=false;
 const busy2=()=>cook||timers.length||location.hash=='#add'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
 const checkUpdate=async()=>{if(checking)return;checking=true;try{const v=+((await(await fetch('./',{cache:'no-cache'})).text()).match(/const APP=(\d+)/)||[])[1];if(v>APP&&!busy2()&&sessionStorage.getItem('mr-tried')!=v){sessionStorage.setItem('mr-tried',v);location.reload()}}catch{}checking=false};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
@@ -427,9 +437,9 @@ if(e.target.id=='lim'){limits=v;ls.set('limits',v)}
 if(e.target.id=='q'){q=e.target.value;list()}
 if(e.target.id=='note'){const id=e.target.dataset.id;notes[id]=e.target.value;ls.set('notes',notes);clearTimeout(noteT[id]);noteT[id]=setTimeout(()=>{noteT[id]=0;save('notes/'+id,{text:notes[id]})},700)}});
 document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('#zoom').hidden)$('#zoom').hidden=true;else if(e.key=='Escape'&&cook){cook=null;drawCook();awake(false)}});
-document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id=='hf'){const v=$('#hv').value;$('#hv').value='';if(v.trim())addHave(v)}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id=='cf')return tryCode();if(e.target.id=='hf'){const v=$('#hv').value;$('#hv').value='';if(v.trim())addHave(v)}});
 addEventListener('hashchange',route);
-route();count();drawT();drawCook();
+showAdd();route();count();drawT();drawCook();
 settled=true;loadShots();
 navigator.storage?.persist?.().catch(()=>{});
 
