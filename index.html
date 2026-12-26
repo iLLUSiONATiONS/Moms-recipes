@@ -43,6 +43,10 @@ main{padding-block:22px 34px}#back{padding-top:14px}#back+main{padding-top:18px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:0 28px;margin-top:8px}#found{margin:26px 0 0;font:700 20px Grandstander,sans-serif}
 .tile{display:grid;grid-template-columns:116px minmax(0,1fr);gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.tile button{padding:0;border:0;border-radius:6px;min-height:0}.tile img{width:116px;height:78px;object-fit:cover;border-radius:6px;box-shadow:0 2px 6px #0004}
 .tile a{text-decoration:none;color:inherit;display:block;font-size:15px;line-height:1.35;padding:4px 0}.tile h2{font-size:19px;margin-bottom:3px}
+#saybar{position:fixed;inset:auto 0 0;z-index:9;background:var(--bg);border-top:2px solid var(--ink);padding:9px max(12px,4vw) max(10px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}#saybar[hidden]{display:none}
+#secs{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}#secs button{flex:1 0 auto;min-height:44px;padding:4px 6px;font-size:14px}#secs [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+[data-say]{display:inline-flex;align-items:center;justify-content:center;gap:9px}#saybar .go{min-height:52px;font-size:18px}body.hasbar{padding-bottom:calc(140px + env(safe-area-inset-bottom))}body.hasbar #toast{bottom:150px}#cook .bot button{padding-inline:8px}
+.two>section,.ask,#app section{scroll-margin-top:70px}@media(min-width:760px){#saybar{flex-direction:row-reverse;justify-content:center}#secs button{padding-inline:16px}body.hasbar{padding-bottom:calc(84px + env(safe-area-inset-bottom))}body.hasbar #toast{bottom:90px}}
 /* drawings */
 .ic{flex:none;vertical-align:-.24em}h2:has(>.ic),.make span:has(>.ic){display:flex;align-items:center}h2>.ic{margin-right:11px}.tile .ic{vertical-align:-4px;margin-right:5px}
 header{background:linear-gradient(var(--gold) 45%,#ffd277)}.counter{display:flex;flex-wrap:wrap;justify-content:space-evenly;gap:0 8px;height:94px;align-items:flex-end;overflow:hidden;padding-inline:max(8px,3vw)}body.home header .w{padding-bottom:12px}
@@ -82,6 +86,7 @@ label.b{min-height:52px;border:2px solid var(--red);background:var(--red);color:
 <div class="w" id="back" hidden><a class="b" href="#home"><span aria-hidden="true">←</span> All recipes</a></div>
 <main class="w" id="app"></main>
 <footer class="w" id="foot" style="padding-bottom:calc(28px + env(safe-area-inset-bottom));text-align:center"><button data-act="share">Share App</button><p class="soft" id="ver" style="margin-top:12px;font-size:13px"></p></footer>
+<div id="saybar" role="region" aria-label="Read aloud" hidden><div id="secs" role="group" aria-label="Section to read"></div><button class="go" data-say="recipe"></button></div>
 <div class="end" aria-hidden="true"><div class="counter" id="bake"></div><div class="cloth"></div></div>
 <div id="cook" role="dialog" aria-modal="true" aria-label="Cook mode" hidden></div>
 <div id="zoom" role="dialog" aria-modal="true" aria-label="Card photo" hidden></div>
@@ -279,24 +284,35 @@ const say=t=>{t=String(t).replace(/(\d\s+)?(?<![\d/])(1\/[2348]|3\/[48]|2\/3)(?!
 for(const [a,w] of UNIT)t=t.replace(new RegExp(`((?:[\\d./]+\\s*)?${FR}|[\\d./]+)([\\s-]*)\\b${a}\\b\\.?(?=(\\s+[A-Z])?)`,a.length>1?'gi':'g'),(m,n,g,up)=>n+' '+w+(g.includes('-')||/^(1|[½¼¾⅓⅔⅛⅜⅝⅞⅙])$/.test(n.trim())?'':'s')+(up&&/\.$/.test(m)?'.':''));
 return t.replace(new RegExp(`(\\d)\\s*(${FR})`,'g'),(m,d,x)=>d+' and '+FRAC[x]).replace(new RegExp(FR+'(?= (?:teaspoon|tablespoon|cup|pound|ounce|quart|pint|package|stick|minute|hour|inch))','g'),x=>/^(a|an) /.test(FRAC[x])?FRAC[x]+' of a':FRAC[x]+' of a').replace(new RegExp(FR,'g'),x=>FRAC[x]).replace(/a half of a /g,'half a ').replace(/of a (ounce|hour|inch)/g,'of an $1').replace(/half a (ounce|hour|inch)/g,'half an $1').replace(/\bw\/\s*/gi,'with ').replace(/&/g,'and').replace(/\s+/g,' ').trim()};
 const ingSay=(i,k)=>[amt(i,k),i[2]].filter(Boolean).join(' ')+(i[3]?', '+i[3]:'')+'.';
-const recipeSay=r=>[r.n+'.',...(r.ing.length?['Ingredients.',...r.ing.map(i=>ingSay(i,K(r)))]:[]),...r.steps.flatMap((s,i)=>[`Step ${i+1}.`,s.t])];
+// a recipe is read in sections: [name, lines]
+const recipeSecs=r=>{const k=K(r),n=(notes[r.id]||'').trim();return [['Overview',[r.n,r.c,r.time,r.makes?'Makes '+num(r.makes,k):'',times(r)]],
+['Ingredients',['Ingredients.',...r.ing.map(i=>ingSay(i,k)),r.gear?"You'll need: "+r.gear:'']],['Steps',['Steps.',...r.steps.flatMap((s,i)=>[`Step ${i+1}.`,s.t])]],
+[r.src?'Tips':'Questions',r.ask.length?[r.src?'Good to know.':'What the card leaves open.',...r.ask]:[]],['Notes',n?['Your notes.',...n.split('\n')]:[]]].filter(x=>x[1].length)};
 const cookSay=()=>{const r=R.find(x=>x.id==cook.id),k=K(r),s=r.steps[cook.s-1];return s?[`Step ${cook.s}.`,s.t,...(s.u?.length?['For this step.',...s.u.map(i=>ingSay(r.ing[i],k))]:[])]:['Get everything out first.',...(r.gear?["You'll need: "+r.gear+'.']:[]),...r.ing.map(i=>ingSay(i,k))]};
-const synth=window.speechSynthesis;let talk=null,auto=false;
-const sayBtn=w=>`<button data-say="${w}">Read aloud</button>`;
-const drawSay=()=>document.querySelectorAll('[data-say]').forEach(b=>{b.textContent=talk==b.dataset.say?'Stop reading':'Read aloud'});
-/* one sentence at a time: some browsers cut long readings off. run tells an old reading apart from a new one */
-let run=0,keepU;
-const hush=()=>{run++;talk=null;try{synth?.cancel()}catch{}drawSay()};
-const speak=(what,lines)=>{hush();const me=run,no=()=>{if(me==run){hush();auto=false;toast("This device's browser doesn't have a reading voice")}};
-if(!synth||!window.SpeechSynthesisUtterance)return no();
-const q=lines.flatMap(l=>say(l).match(/.+?(?:[.!?](?=\s|$)|$)/g)||[]).map(x=>x.trim()).filter(x=>/\w/.test(x));let i=0,began=false;talk=what;drawSay();
-const v=synth.getVoices(),pick=v.find(x=>x.default&&/^en/i.test(x.lang))||v.find(x=>/^en[-_]US/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang));
-const next=()=>{if(me!=run)return;if(i>=q.length)return hush();const u=keepU=new SpeechSynthesisUtterance(q[i++]);u.lang='en-US';if(pick)u.voice=pick;u.rate=.95;u.onstart=()=>{began=true};u.onend=()=>{if(me==run){began=true;next()}};u.onerror=e=>{if(me!=run)return;began?hush():no()};synth.speak(u)};
+const synth=window.speechSynthesis;let P=null,auto=false,run=0,keepU;/* P is what is being read: {what, q: sentences with their section, i, on}. run tells an old reading apart from a new one */
+const ICO={play:'<path d="M5 3l12 7-12 7z"/>',pause:'<path d="M4 3h4v14H4zM12 3h4v14h-4z"/>'},sayIn=w=>{const on=P?.what==w;return `<svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">${ICO[on&&P.on?'pause':'play']}</svg>${on?P.on?'Pause':'Resume':'Read aloud'}`};
+const openR=()=>R.find(x=>x.id==location.hash.slice(1));
+const drawSay=()=>{const r=openR(),show=!!r&&!cook,n=P?.what=='recipe'?P.q[P.i]?.s:-1;$('#saybar').hidden=!show;document.body.classList.toggle('hasbar',show);
+if(show){const L=P?.what=='recipe'?P.names:recipeSecs(r).map(x=>x[0]),e=$('#secs');if(e.dataset.k!=L.join()){e.dataset.k=L.join();e.innerHTML=L.map((x,i)=>`<button data-sec="${i}">${x}</button>`).join('')}[...e.children].forEach((b,i)=>b.setAttribute('aria-pressed',i==n))}
+document.querySelectorAll('[data-say]').forEach(b=>{const h=sayIn(b.dataset.say);if(b.dataset.h!=h){b.dataset.h=h;b.innerHTML=h}})};
+const quiet=()=>{run++;try{synth?.cancel()}catch{}if(P&&!cook)awake(false)};
+const hush=()=>{quiet();P=null;drawSay()};
+const pause=()=>{quiet();if(P)P.on=false;drawSay()};
+const showSec=n=>{const e=n=='Overview'?document.body:n=='Notes'?$('#note')?.closest('section'):n=='Ingredients'||n=='Steps'?document.querySelectorAll('.two>section')[+(n=='Steps')]:$('.ask');e?.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})};
+/* one sentence at a time: some browsers cut long readings off, and pausing starts again at the same sentence */
+const play=()=>{quiet();const me=run,no=()=>{if(me==run){hush();auto=false;toast("This device's browser doesn't have a reading voice")}};if(!synth||!window.SpeechSynthesisUtterance)return no();
+P.on=true;if(!cook)awake(true);let began=false;const v=synth.getVoices(),pick=v.find(x=>x.default&&/^en/i.test(x.lang))||v.find(x=>/^en[-_]US/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang));
+const next=()=>{if(me!=run)return;const c=P.q[P.i];if(!c)return hush();if(P.what=='recipe'&&P.at!=c.s){P.at=c.s;showSec(P.names[c.s])}drawSay();
+const u=keepU=new SpeechSynthesisUtterance(c.t);u.lang='en-US';if(pick)u.voice=pick;u.rate=.95;u.onstart=()=>{began=true};u.onerror=()=>{if(me!=run)return;began?pause():no()};
+u.onend=()=>{if(me!=run)return;began=true;P.i++;P.q[P.i]&&P.q[P.i].s!=c.s?setTimeout(next,700):next()};synth.speak(u)};
 next();setTimeout(()=>{if(me==run&&!began)no()},5000)};
-addEventListener('pagehide',hush);
+const speak=(what,secs,from=0)=>{hush();const q=secs.flatMap(([,l],s)=>l.filter(Boolean).flatMap(x=>say(x).match(/.+?(?:[.!?](?=\s|$)|$)/g)||[]).map(t=>({t:t.trim(),s})).filter(x=>/\w/.test(x.t)));
+P={what,q,names:secs.map(x=>x[0]),i:Math.max(0,q.findIndex(x=>x.s==from)),at:-1};play()};
+addEventListener('pagehide',()=>hush());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&P?.on&&!synth.speaking)pause()});
 const home=()=>{app.innerHTML=`<a class="make" href="#make"><span>${ic('hat',34)}&nbsp; What can I make?</span><span aria-hidden="true">→</span></a><section class="band box" id="find"><input id="q" type="search" aria-label="Search recipes" placeholder="Search by dish or ingredient" value="${esc(q)}"><div class="row">${['All',...cats()].map(c=>`<button data-cat="${esc(c)}" aria-pressed="${c==cat}">${ic(c,24)}${esc(c)}</button>`).join('')}</div><div class="row" role="group" aria-label="Sort recipes" style="margin-top:10px"><b>Sort by</b>${[['name','Name'],['prep','Prep time'],['total','Total time']].map(x=>`<button data-sort="${x[0]}" aria-pressed="${x[0]==sort}">${x[1]}</button>`).join('')}</div></section><p id="found" role="status"></p><div class="grid" id="grid"></div>`;list()};
 const detail=r=>{hush();const k=K(r);app.innerHTML=`<h2 style="font-size:clamp(29px,5vw,42px)">${ic(r.c,48)}${esc(r.n)}</h2><p class="soft" style="margin:6px 0 16px">${esc(r.time)}${r.makes?`. Makes ${num(r.makes,k)}`:''}<br>${times(r)}</p>
-${r.src?'<p class="tag" style="margin-bottom:14px">Idea from Claude, not one of Mom\'s cards</p>':''}<div class="row"><button class="go" data-cook="${r.id}">Start cooking</button>${sayBtn('recipe')}<button data-shop="${r.id}">Add to shopping list</button></div>
+${r.src?'<p class="tag" style="margin-bottom:14px">Idea from Claude, not one of Mom\'s cards</p>':''}<div class="row"><button class="go" data-cook="${r.id}">Start cooking</button><button data-shop="${r.id}">Add to shopping list</button></div>
 <div class="cards">${pics(r).map((p,i)=>`<button data-zoom="${p.o}" aria-label="Enlarge photo ${i+1} of the card"><img src="${p.s}" alt="Photo ${i+1} of the handwritten ${esc(r.n)} card"></button>`).join('')}</div>${pics(r).length?'<p class="soft" style="margin-top:8px;font-size:15px">Tap a card to enlarge it.</p>':''}
 <div class="two"><section><div class="row" style="justify-content:space-between"><h2>${ic('eggs',34)}Ingredients</h2><div class="row" role="group" aria-label="Batch size">${[[.5,'½'],[1,'1×'],[2,'2×']].map(x=>`<button data-k="${x[0]}" aria-pressed="${x[0]==k}" aria-label="${x[1]} batch">${x[1]}</button>`).join('')}</div></div>
 <ul class="ing">${r.ing.map(i=>ingLi(i,k)).join('')}</ul>${k!=1?'<p class="soft" style="margin-top:12px">Times and pan size are for the original batch. A bigger or smaller one cooks differently, so check it early and often.</p>':''}
@@ -309,9 +325,9 @@ app.innerHTML=`<h2 style="font-size:36px">${ic('list',42)}Shopping list</h2>`+(e
 const drawCook=()=>{hush();if(!cook)auto=false;const T=$('#timers');$('header').after(T);ls.set('cook',cook);cookEl.hidden=!cook;document.body.style.overflow=cook?'hidden':'';if(!cook)return;
 const r=R.find(x=>x.id==cook.id);if(!r){cook=null;return drawCook()}
 const k=K(r),n=cook.s,s=r.steps[n-1];
-cookEl.innerHTML=`<div class="top"><b>${esc(r.n)}${n?`, step ${n} of ${r.steps.length}`:''}</b><button data-x>Close</button></div><div class="mid"><div class="in"><div class="row" style="margin-bottom:16px">${sayBtn('cook')}</div>${n?`<p class="big" tabindex="-1">${esc(s.t)}</p>${s.add?'<p class="tag">Added, not on the card</p>':''}${s.u?`<ul class="ing" style="margin-bottom:20px">${s.u.map(i=>ingLi(r.ing[i],k)).join('')}</ul>`:''}${s.m?`<p style="margin:18px 0"><button class="go" data-timer="${s.m}">Start ${s.m>=60?s.m/60+' hour':s.m+' minute'} timer</button></p>${s.m>=45?'<p class="soft" style="margin-bottom:18px">Set your phone\'s own timer too. This one can only ring while the app is open and the screen is on.</p>':''}`:''}${(s.h||[]).map(h=>`<details><summary>${HELP[h][0]}</summary><p style="padding-bottom:12px">${HELP[h][1]}</p></details>`).join('')}`
+cookEl.innerHTML=`<div class="top"><b>${esc(r.n)}${n?`, step ${n} of ${r.steps.length}`:''}</b><button data-x>Close</button></div><div class="mid"><div class="in">${n?`<p class="big" tabindex="-1">${esc(s.t)}</p>${s.add?'<p class="tag">Added, not on the card</p>':''}${s.u?`<ul class="ing" style="margin-bottom:20px">${s.u.map(i=>ingLi(r.ing[i],k)).join('')}</ul>`:''}${s.m?`<p style="margin:18px 0"><button class="go" data-timer="${s.m}">Start ${s.m>=60?s.m/60+' hour':s.m+' minute'} timer</button></p>${s.m>=45?'<p class="soft" style="margin-bottom:18px">Set your phone\'s own timer too. This one can only ring while the app is open and the screen is on.</p>':''}`:''}${(s.h||[]).map(h=>`<details><summary>${HELP[h][0]}</summary><p style="padding-bottom:12px">${HELP[h][1]}</p></details>`).join('')}`
 :`<h2 style="font-size:32px">${ic('crock',44)}Get everything out first</h2>${r.gear?`<p style="margin-top:8px"><b>You'll need:</b> ${esc(r.gear)}.</p>`:''}<div style="margin-top:10px">${r.ing.map((i,j)=>`<label class="ck"><input type="checkbox" id="p-${j}" data-prep="${j}" ${cook.p?.includes(j)?'checked':''}><span><b>${esc(amt(i,k))}</b> ${esc(i[2])}${i[3]?` (${esc(i[3])})`:''}</span></label>`).join('')}</div>`}</div></div>
-<div class="bot">${n?'<button data-go="-1">Back</button>':''}<button class="go" data-go="1">${n==r.steps.length?'Done':n?'Next':'Start step 1'}</button></div>`;cookEl.querySelector('.top').after(T)};
+<div class="bot">${n?'<button data-go="-1">Back</button>':''}<button data-say="cook">${sayIn('cook')}</button><button class="go" data-go="1">${n==r.steps.length?'Done':n?'Next':'Start step 1'}</button></div>`;cookEl.querySelector('.top').after(T)};
 let homeY=0,was='home';
 const route=()=>{hush();if(was=='home')homeY=scrollY;$('#zoom').hidden=true;const h=location.hash.slice(1),r=R.find(x=>x.id==h);r?detail(r):h=='shopping'?shopping():h=='add'?addView():h=='make'?makeView():home();was=r||['shopping','make','add'].includes(h)?h:'home';$('#back').hidden=was=='home';document.body.classList.toggle('home',was=='home');$('#foot').hidden=was!='home';scrollTo(0,was=='home'?homeY:0)};
 // ---- added and edited recipes. Stored per recipe in the database; an edit of a built-in one is stored under the same id
@@ -461,9 +477,10 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=22;
+const APP=23;
 /* what each version changed, in plain words. The App Updated message lists everything since the version last seen on this device */
 const NEWS={
+23:['Read aloud now stays at the bottom of the screen while you scroll, and you can pause and resume it.','Recipes are read in sections: Overview, Ingredients, Steps and more. Tap a section to hear just from there.'],
 22:['Mom\'s own kitchen things are now on the counter: her recipe box, utensil crock, snowman candy bowl, butter dish, candle, shakers and plaid heart.'],
 21:['New Read aloud button on every recipe. It reads the ingredients and steps out loud.','In cooking mode, tap Read aloud once and each new step is read when you tap Next. Tap Stop reading to turn it off.'],
 20:['Mom\'s recipes got decorated: a kitchen counter with a checked tablecloth, plus food pictures on the categories, headings and recipes.'],
@@ -528,8 +545,9 @@ else if(d.shop){const r=R.find(x=>x.id==d.shop);r.ing.forEach((i,j)=>{if(i[2]!='
 else if(d.clear){Object.entries(shop).forEach(([id,x])=>{if(d.clear=='all'||x.done)setShop(id,null)});shopping()}
 else if(d.cook){cook=cook?.id==d.cook?cook:{id:d.cook,s:0,p:[]};drawCook();awake(true)}
 else if('x' in d){cook=null;drawCook();awake(false)}
-else if(d.go){const r=R.find(x=>x.id==cook.id);cook.s+=+d.go;if(cook.s>r.steps.length){cook=null;awake(false);toast('Nice work. Enjoy it.')}drawCook();$('#cook .big')?.focus();if(cook&&auto)speak('cook',cookSay())}
-else if(d.say){if(talk==d.say){auto=false;hush()}else if(d.say=='cook'){auto=true;speak('cook',cookSay())}else{const r=R.find(x=>x.id==location.hash.slice(1));if(r)speak('recipe',recipeSay(r))}}
+else if(d.go){const r=R.find(x=>x.id==cook.id);cook.s+=+d.go;if(cook.s>r.steps.length){cook=null;awake(false);toast('Nice work. Enjoy it.')}drawCook();$('#cook .big')?.focus();if(cook&&auto)speak('cook',[['',cookSay()]])}
+else if(d.say){if(P?.what==d.say){if(P.on){auto=false;pause()}else{auto=d.say=='cook';play()}}else if(d.say=='cook'){auto=true;speak('cook',[['',cookSay()]])}else{const r=openR();if(r)speak('recipe',recipeSecs(r))}}
+else if(d.sec){const r=openR();if(r)speak('recipe',recipeSecs(r),+d.sec)}
 else if(d.timer){ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume();timers.push({n:R.find(x=>x.id==cook.id).n,end:Date.now()+d.timer*6e4});ls.set('timers',timers);drawT();toast('Timer started')}
 else if(d.stop){timers.splice(+d.stop,1);ls.set('timers',timers);drawT()}});
 document.addEventListener('change',e=>{const d=e.target.dataset;if(e.target.type=='file'&&e.target.files.length)return addPhotos(e.target.files);
