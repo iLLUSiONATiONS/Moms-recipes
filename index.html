@@ -358,13 +358,18 @@ return a.every(w=>b.includes(w))&&(x==y||!/^(soup|mix|seasoning|sauce|powder|cru
 const fits=(h,n)=>either(h).some(a=>either(n).some(b=>fit1(a,b)));
 const needed=i=>!BASIC.test(i[2].toLowerCase().trim())&&!/\boptional\b|use instead/i.test(i[2]+' '+(i[3]||''));
 let only=ls.get('only',false);
+// online recipes: free links that open a recipe site with these ingredients already searched. Nothing is copied from the sites
+let webOn=ls.get('web',{});
+const SITES=[['Allrecipes','Huge collection with reviews','https://www.allrecipes.com/search?q='],['Budget Bytes','Easy, low-cost recipes','https://www.budgetbytes.com/?s='],['Google','Recipes from every site','https://www.google.com/search?q=recipes+with+']];
+const webBox=()=>{const E=Object.entries(have),on=E.filter(([id],i)=>webOn[id]??i<4),q=encodeURIComponent(on.map(x=>x[1].t).join(' ')).replace(/%20/g,'+'),box='display:block;border:2px solid var(--ink);border-radius:10px;padding:12px 16px;margin-top:10px;color:inherit;text-decoration:none',site=([n,d,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener" style="${box}"><b>${n} ↗</b><br><span class="soft">${d}</span></a>`;
+return `<section id="web" style="margin-top:30px"><h2>Online recipes</h2><p style="margin-top:8px">Search with these. Tap to turn one off or on. Three or four works best.</p><div class="chips">${E.map(([id,x])=>{const y=on.some(o=>o[0]==id);return `<button data-web="${esc(id)}" aria-pressed="${y}" style="${y?'background:var(--ink);color:var(--bg)':''}">${esc(x.t)}</button>`}).join('')}</div>${on.length?SITES.map(([n,d,u])=>site([n,d,u+q])).join(''):'<p style="margin-top:12px">Turn on at least one ingredient to search.</p>'}${site(['SuperCook','Finds recipes from everything in your kitchen. Tap in what you have there.','https://www.supercook.com/'])}</section>`};
 const setHave=(t,on)=>{const id=t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);if(!id)return;if(on)have[id]={t};else delete have[id];ls.set('have',have);save('pantry/'+id,on?{t}:null)};
 const addHave=v=>{v.split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>setHave(x,true));makeView();$('#hv').focus()};
 const makeView=()=>{const H=Object.values(have).map(x=>x.t),old=$('#hv')?.value||'';
 const m=R.map(r=>{const need=r.ing.filter(needed),miss=need.filter(i=>!H.some(h=>fits(h,i[2])));return {r,got:need.length-miss.length,all:need.length,miss}}).filter(x=>x.got).sort((a,b)=>a.miss.length-b.miss.length||b.got-a.got),full=m.filter(x=>!x.miss.length),show=only?full:m;
 app.innerHTML=`<h2 style="font-size:34px">What can I make?</h2><form id="hf"><label class="fld" for="hv" style="margin-top:14px">What do you have?</label><div class="row" style="flex-wrap:nowrap"><input id="hv" autocomplete="off" enterkeyhint="done" placeholder="eggs, milk, sausage" style="flex:1;min-height:50px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);padding:8px 14px"><button class="go" style="min-height:50px">Add</button></div></form>
-${H.length?`<div class="chips">${Object.entries(have).map(([id,x])=>`<button data-unhave="${esc(id)}" aria-label="Remove ${esc(x.t)}">${esc(x.t)} ×</button>`).join('')}</div><button data-act="clearhave" style="margin-top:12px;border-color:transparent;padding-inline:0">Clear all</button>`:'<p class="soft" style="margin-top:14px">Type a few at a time with commas between them. Your list stays here for next time.</p>'}
-${H.length?`<section style="margin-top:26px"><h2>From your recipe box</h2><button data-act="only" aria-pressed="${!!only}" style="margin-top:12px${only?';background:var(--ink);color:var(--bg)':''}">Only recipes I have everything for (${full.length})</button>${show.map(({r,got,all,miss})=>`<div class="hit"><h3><a href="#${r.id}">${esc(r.n)}</a></h3><p>${miss.length?`You have ${got} of ${all} ingredients. Tap any of these you do have:`:'<b>You have everything for this one.</b>'}</p>${miss.length?`<div class="chips">${miss.map(i=>`<button data-gotit="${esc(i[2].replace(/,.*$/,''))}">${esc(i[2])}</button>`).join('')}</div>`:''}</div>`).join('')||`<p style="margin-top:14px">${only&&m.length?'You don\'t have everything for any recipe yet. Tap the button again to see the closest ones and what they still need.':'Nothing in your box uses these yet.'}</p>`}<p class="soft" style="margin-top:12px">Water, salt, pepper and optional items aren't counted. Amounts aren't checked, so make sure you have enough.</p></section>
+${H.length?`<div class="chips">${Object.entries(have).map(([id,x])=>`<button data-unhave="${esc(id)}" aria-label="Remove ${esc(x.t)}">${esc(x.t)} ×</button>`).join('')}</div><button class="go" data-act="clearhave" style="margin-top:14px">Clear all</button>`:'<p class="soft" style="margin-top:14px">Type a few at a time with commas between them. Your list stays here for next time.</p>'}
+${H.length?`${webBox()}<section style="margin-top:30px"><h2>From your recipe box</h2><button data-act="only" aria-pressed="${!!only}" style="margin-top:12px${only?';background:var(--ink);color:var(--bg)':''}">Only recipes I have everything for (${full.length})</button>${show.map(({r,got,all,miss})=>`<div class="hit"><h3><a href="#${r.id}">${esc(r.n)}</a></h3><p>${miss.length?`You have ${got} of ${all} ingredients. Tap any of these you do have:`:'<b>You have everything for this one.</b>'}</p>${miss.length?`<div class="chips">${miss.map(i=>`<button data-gotit="${esc(i[2].replace(/,.*$/,''))}">${esc(i[2])}</button>`).join('')}</div>`:''}</div>`).join('')||`<p style="margin-top:14px">${only&&m.length?'You don\'t have everything for any recipe yet. Tap the button again to see the closest ones and what they still need.':'Nothing in your box uses these yet.'}</p>`}<p class="soft" style="margin-top:12px">Water, salt, pepper and optional items aren't counted. Amounts aren't checked, so make sure you have enough.</p></section>
 `:''}`;
 $('#hv').value=old;if($('#lim'))$('#lim').value=limits};
 const getIdeas=async()=>{mErr='';const my=mCtl=new AbortController();const y=scrollY;makeView();scrollTo(0,y);
@@ -387,9 +392,10 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=13;
+const APP=14;
 /* what each version changed, in plain words. The App Updated message lists everything since the version last seen on this device */
 const NEWS={
+14:['What can I make? can now search Allrecipes, Budget Bytes, Google and SuperCook for recipes that use what you have.','Clear all is now a red button.'],
 13:['What can I make? has a new button that shows only the recipes you have everything for.','Ingredient matching is stricter. Butter no longer counts as peanut butter, and milk no longer counts as condensed milk.'],
 12:['This message now tells you what changed each time the app is updated.'],
 11:['Tap Add to add your own recipes. They stay on your device and don\'t change anyone else\'s app.'],
@@ -428,6 +434,7 @@ if(e.target.matches('#zoom img'))e.target.classList.toggle('xl');
 const b=e.target.closest('button');if(!b)return;const d=b.dataset;
 if(d.act)act[d.act]();
 else if(d.unhave){setHave(have[d.unhave].t,false);makeView()}
+else if(d.web){const y=scrollY,b=$(`[data-web="${d.web}"]`);webOn[d.web]=b.getAttribute('aria-pressed')!='true';ls.set('web',webOn);makeView();scrollTo(0,y);$(`[data-web="${d.web}"]`).focus({preventScroll:true})}
 else if(d.gotit){const y=scrollY;setHave(d.gotit,true);makeView();scrollTo(0,y)}
 else if(d.keep)keepIdea(+d.keep);
 else if(d.edit)edit(R.find(r=>r.id==d.edit));
