@@ -45,8 +45,8 @@ main{padding-block:22px 34px}#back{padding-top:14px}#back+main{padding-top:18px}
 .tile a{text-decoration:none;color:inherit;display:block;font-size:15px;line-height:1.35;padding:4px 0}.tile h2{font-size:19px;margin-bottom:3px}
 /* drawings */
 .ic{flex:none;vertical-align:-.24em}h2:has(>.ic),.make span:has(>.ic){display:flex;align-items:center}h2>.ic{margin-right:11px}.tile .ic{vertical-align:-4px;margin-right:5px}
-header{background:linear-gradient(var(--gold) 45%,#ffd277)}.counter{display:flex;flex-wrap:wrap;justify-content:space-evenly;gap:0 8px;height:62px;overflow:hidden;padding-inline:max(8px,3vw)}body.home header .w{padding-bottom:12px}
-.cloth{height:20px;background:linear-gradient(90deg,#c4202f8c 50%,transparent 50%) 0 0/20px 20px,linear-gradient(#c4202f8c 50%,transparent 50%) 0 0/20px 20px #fff}
+header{background:linear-gradient(var(--gold) 45%,#ffd277)}.counter{display:flex;flex-wrap:wrap;justify-content:space-evenly;gap:0 8px;height:94px;align-items:flex-end;overflow:hidden;padding-inline:max(8px,3vw)}body.home header .w{padding-bottom:12px}
+.mom{height:auto;filter:drop-shadow(0 1px 1.5px #211c1755)}.counter .mom{margin-top:2px;flex:none}.cloth{height:20px;background:linear-gradient(90deg,#c4202f8c 50%,transparent 50%) 0 0/20px 20px,linear-gradient(#c4202f8c 50%,transparent 50%) 0 0/20px 20px #fff}
 .end{margin-top:6px}.end .cloth{height:calc(20px + env(safe-area-inset-bottom))}.end .st{stroke:#d3c0aa}body:not(.home) :is(.counter,.end){display:none}
 .st{animation:st 3s ease-in-out infinite alternate}@keyframes st{from{opacity:.45}to{opacity:1;transform:translateY(-1.5px)}}
 [data-cat]{gap:6px;padding-inline:10px}
@@ -265,9 +265,12 @@ crock:`<path d="M22 32V12" stroke="#b5703a" stroke-width="4"/><ellipse cx="22" c
 milk:`<path d="M24 4h16v12l7 10v30q0 6-6 6H23q-6 0-6-6V26l7-10z" fill="#eaf4fa"/><path d="M17 31h30v25q0 6-6 6H23q-6 0-6-6z" fill="#fff"/><rect x="22" y="2" width="20" height="7" rx="3" fill="#4c86b8"/><rect x="21" y="38" width="22" height="13" rx="3" fill="#4c86b8"/>${ht(32,44,.6,'#fff')}`,
 bowl:`<path d="M44 34L58 6" stroke="#b5703a" stroke-width="5" stroke-linecap="round"/><path d="M12 33q8-14 22-12 14-2 18 12z" fill="#fff0c8"/><path d="M4 32h56c0 18-9 28-19 28H23C13 60 4 50 4 32z" fill="#e0609a"/><path d="M6 40h52" stroke="#fff" stroke-width="4" stroke-dasharray="1 8" stroke-linecap="round"/><rect x="2" y="29" width="60" height="6" rx="3" fill="#f79cc2"/>`
 };
-const ic=(k,s=30)=>ART[k]?`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true">${ART[k]}</svg>`:'';
-const kitchen=`<div class="counter" aria-hidden="true">${['All','pie','mixer','crock','jar','milk','Dinner','bowl','Dessert','Bread','eggs','Soup'].map(k=>ic(k,62)).join('')}</div>`;
-$('#kitchen').innerHTML=kitchen;$('#bake').innerHTML=['Dessert','pie','mixer'].map(k=>ic(k,62)).join('');
+// photos of Mom's own things, cut out of their backgrounds: [file, width / height, height on the counter]
+const MOM={All:['box',1.288,66],crock:['crock',.857,92],butter:['butter',1.8,50],snowman:['snowman',1.068,78],shakers:['shakers',2.159,40],candle:['candle',.752,88],heart:['heart',1.471,60]};
+const mom=(k,h,c='')=>`<img class="mom ${c}" src="k/${MOM[k][0]}.webp" alt="" height="${h}" width="${Math.round(h*MOM[k][1])}">`;
+const ic=(k,s=30)=>MOM[k]?mom(k,Math.round(MOM[k][1]>1?s*1.12/MOM[k][1]:s),'ic'):ART[k]?`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 64 64" aria-hidden="true">${ART[k]}</svg>`:'';
+const set=a=>a.map(k=>mom(k,MOM[k][2])).join('');
+$('#kitchen').innerHTML=`<div class="counter" aria-hidden="true">${set(['All','crock','snowman','butter','candle','shakers','heart'])}</div>`;$('#bake').innerHTML=set(['shakers','heart','candle']);
 // ---- read aloud: uses the voice built into the phone, tablet or computer. Nothing is sent anywhere by this app
 const FRAC={'½':'a half','¼':'a quarter','¾':'three quarters','⅓':'a third','⅔':'two thirds','⅛':'an eighth','⅜':'three eighths','⅝':'five eighths','⅞':'seven eighths','⅙':'a sixth'},FR='[½¼¾⅓⅔⅛⅜⅝⅞⅙]';
 const UNIT=[['tsps?','teaspoon'],['tbsps?','tablespoon'],['T','tablespoon'],['t','teaspoon'],['c','cup'],['lbs?','pound'],['oz','ounce'],['qts?','quart'],['pts?','pint'],['pkgs?','package'],['mins?','minute'],['hrs?','hour']];
@@ -435,7 +438,7 @@ const makeView=()=>{const H=Object.values(have).map(x=>x.t),old=$('#hv')?.value|
 const m=R.map(r=>{const need=r.ing.filter(needed),miss=need.filter(i=>!H.some(h=>fits(h,i[2])));return {r,got:need.length-miss.length,all:need.length,miss}}).filter(x=>x.got).sort((a,b)=>a.miss.length-b.miss.length||b.got-a.got),full=m.filter(x=>!x.miss.length),more=m.filter(x=>x.miss.length),note=`<p class="soft" style="margin-top:12px">Water, salt, pepper and optional items aren't counted. Amounts aren't checked, so make sure you have enough.</p>`,hit=({r,got,all,miss})=>`<div class="hit"><h3><a href="#${r.id}">${esc(r.n)}</a></h3><p>${miss.length?`You have ${got} of ${all} ingredients. Tap any of these you do have:`:'<b>You have everything for this one.</b>'}</p>${miss.length?`<div class="chips">${miss.map(i=>`<button data-gotit="${esc(i[2].replace(/,.*$/,''))}">${esc(i[2])}</button>`).join('')}</div>`:''}</div>`;
 app.innerHTML=`<h2 style="font-size:34px">${ic('hat',42)}What can I make?</h2><form id="hf"><label class="fld" for="hv" style="margin-top:14px">What do you have?</label><div class="row" style="flex-wrap:nowrap"><input id="hv" autocomplete="off" enterkeyhint="done" placeholder="eggs, milk, sausage" style="flex:1;min-height:50px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);padding:8px 14px"><button class="go" style="min-height:50px">Add</button></div></form>
 ${H.length?`<div class="chips">${Object.entries(have).map(([id,x])=>`<button data-unhave="${esc(id)}" aria-label="Remove ${esc(x.t)}">${esc(x.t)} ×</button>`).join('')}</div><button class="go" data-act="clearhave" style="margin-top:14px">Clear all</button>`:'<p class="soft" style="margin-top:14px">Type a few at a time with commas between them. Your list stays here for next time.</p>'}
-${H.length?`<section class="band box full"><h2>${ic('card',34)}Mom's Recipes</h2><button data-act="only" aria-pressed="${!!only}" style="margin-top:12px${only?';background:var(--ink);color:var(--bg)':''}">Only recipes I have everything for (${full.length})</button>${full.map(hit).join('')||`<p style="margin-top:14px">You don't have everything for any recipe yet.${only&&m.length?' Tap the button again to see the closest ones and what they still need.':''}</p>`}${only?note:''}</section>${webBox()}${only?'':`<section class="band more"><h2>${ic('bag',34)}Recipes that need more ingredients</h2>${more.map(hit).join('')||`<p style="margin-top:14px">${m.length?'None right now.':'None of Mom\'s recipes use these yet.'}</p>`}${note}</section>`}
+${H.length?`<section class="band box full"><h2>${ic('heart',42)}Mom's Recipes</h2><button data-act="only" aria-pressed="${!!only}" style="margin-top:12px${only?';background:var(--ink);color:var(--bg)':''}">Only recipes I have everything for (${full.length})</button>${full.map(hit).join('')||`<p style="margin-top:14px">You don't have everything for any recipe yet.${only&&m.length?' Tap the button again to see the closest ones and what they still need.':''}</p>`}${only?note:''}</section>${webBox()}${only?'':`<section class="band more"><h2>${ic('bag',34)}Recipes that need more ingredients</h2>${more.map(hit).join('')||`<p style="margin-top:14px">${m.length?'None right now.':'None of Mom\'s recipes use these yet.'}</p>`}${note}</section>`}
 `:''}`;
 $('#hv').value=old;if($('#lim'))$('#lim').value=limits};
 const getIdeas=async()=>{mErr='';const my=mCtl=new AbortController();const y=scrollY;makeView();scrollTo(0,y);
@@ -458,9 +461,10 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=21;
+const APP=22;
 /* what each version changed, in plain words. The App Updated message lists everything since the version last seen on this device */
 const NEWS={
+22:['Mom\'s own kitchen things are now on the counter: her recipe box, utensil crock, snowman candy bowl, butter dish, candle, shakers and plaid heart.'],
 21:['New Read aloud button on every recipe. It reads the ingredients and steps out loud.','In cooking mode, tap Read aloud once and each new step is read when you tap Next. Tap Stop reading to turn it off.'],
 20:['Mom\'s recipes got decorated: a kitchen counter with a checked tablecloth, plus food pictures on the categories, headings and recipes.'],
 19:['In What can I make? the recipes you can make now come first, under Mom\'s Recipes. Online recipes moved below them.'],
