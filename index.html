@@ -343,17 +343,28 @@ try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc
 busy='';err='';dropFiles((oldP||[]).filter(p=>!doc.photos.some(x=>x.img==p.img)));docs[id]=doc;ls.set('docs',docs);merge();draft=null;keep();cat='All';location.hash=id;toast('Saved')};
 // ---- what can I make: ingredients on hand, matches from the recipe box, and new ideas
 let have=ls.get('have',{}),ideas=ls.get('ideas',[]),limits=ls.get('limits',''),mErr='',mCtl=null;
-const words=t=>t.toLowerCase().replace(/\(.*?\)|,.*$/g,'').replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.length>3?w.replace(/oes$/,'o').replace(/ies$/,'y').replace(/([^s])s$/,'$1'):w);
-const BASIC=/^(water|salt|pepper|black pepper|salt and pepper|cooking spray)$/;
-const fits=(h,n)=>{const a=words(h),b=words(n),x=a.at(-1),y=b.at(-1);if(!x||!y)return false;
-return a.every(w=>b.includes(w))&&(x==y||!/^(soup|mix|sauce|powder|crumb|broth|stock)$/.test(y)||/^(soy|worcestershire)$/.test(x))||x==y&&b.every(w=>a.includes(w))};
+const SAME=[[/\b(powdered|icing|confectioners?'?s?) sugar\b/g,'confectioner sugar'],[/\bbreadcrumb/g,'bread crumb'],[/\bheavy whipping cream\b/g,'heavy cream'],[/\bmayo\b/g,'mayonnaise'],[/\bkielbasa\b/g,'kolbasi'],[/\bfettucc?ine\b/g,'fettuccini'],[/\b(hamburger|ground chuck)( meat)?$/g,'ground beef'],[/\bcatsup\b/g,'ketchup']];
+const PREP=/^(shredded|grated|diced|cubed|chopped|sliced|melted|crushed|softened|large|fresh|cooked|frozen|thawed|boneless|bone|in|thin|ripe|s)$/;
+const words=t=>{t=t.toLowerCase().replace(/\(.*?\)|,.*$| for .*$/g,'').replace(/’/g,"'");SAME.forEach(([a,b])=>t=t.replace(a,b));
+const w=t.replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean).map(w=>w.length>3?w.replace(/oes$/,'o').replace(/ies$/,'y').replace(/([^s])s$/,'$1'):w),k=w.filter(x=>!PREP.test(x));return k.length?k:w};
+const BASIC=/^((hot |cold |warm |boiling |ice )?water|(kosher |table )?salt|(black )?pepper|salt (and|&) pepper|(non-?stick )?cooking spray)$/;
+// foods that share a word with something else but aren't it: butter isn't peanut butter, milk isn't condensed milk
+const OTHER=/\b(peanut butter( cup)?|peanut oil|milk chocolate|(condensed|evaporated|powdered|chocolate) milk|cream (cheese|soda)|(sour|ice|whipped|whipping|heavy) cream|(brown|confectioner) sugar|egg noodle|corn syrup|baking (soda|powder)|fried onion|(bell|green) pepper|(apple|lemon) juice|chocolate (syrup|pudding|cookie)|pie crust|grape jelly|orange sherbet|rice a roni|(parmesan|provolone|mozzarella|cheddar|mexican) cheese|dry mustard|hash brown|mashed potato|stew meat|whole wheat flour)\b/;
+const either=t=>t.replace(/\(.*?\)/g,'').split(/,? or (?:\d+ )?/);
+const fit1=(h,n)=>{const a=words(h),b=words(n),x=a.at(-1),y=b.at(-1);if(!x||!y)return false;
+const o=b.join(' ').match(OTHER);if(o&&!o[0].split(' ').every(w=>a.includes(w)||w=='cheese'&&a.length==1&&a[0]!='cream'))return false;
+const p=a.join(' ').match(OTHER);if(p&&!p[0].split(' ').every(w=>b.includes(w)||/^(parmesan|provolone|mozzarella|cheddar|mexican|cheese)$/.test(w)))return false;
+return a.every(w=>b.includes(w))&&(x==y||!/^(soup|mix|seasoning|sauce|powder|crumb|broth|stock)$/.test(y)||/^(soy|worcestershire|panko)$/.test(x))||x==y&&b.every(w=>a.includes(w))};
+const fits=(h,n)=>either(h).some(a=>either(n).some(b=>fit1(a,b)));
+const needed=i=>!BASIC.test(i[2].toLowerCase().trim())&&!/\boptional\b|use instead/i.test(i[2]+' '+(i[3]||''));
+let only=ls.get('only',false);
 const setHave=(t,on)=>{const id=t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);if(!id)return;if(on)have[id]={t};else delete have[id];ls.set('have',have);save('pantry/'+id,on?{t}:null)};
 const addHave=v=>{v.split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>setHave(x,true));makeView();$('#hv').focus()};
 const makeView=()=>{const H=Object.values(have).map(x=>x.t),old=$('#hv')?.value||'';
-const m=R.map(r=>{const need=r.ing.filter(i=>!BASIC.test(i[2].toLowerCase())),miss=need.filter(i=>!H.some(h=>fits(h,i[2])));return {r,got:need.length-miss.length,all:need.length,miss}}).filter(x=>x.got).sort((a,b)=>a.miss.length-b.miss.length||b.got-a.got);
+const m=R.map(r=>{const need=r.ing.filter(needed),miss=need.filter(i=>!H.some(h=>fits(h,i[2])));return {r,got:need.length-miss.length,all:need.length,miss}}).filter(x=>x.got).sort((a,b)=>a.miss.length-b.miss.length||b.got-a.got),full=m.filter(x=>!x.miss.length),show=only?full:m;
 app.innerHTML=`<h2 style="font-size:34px">What can I make?</h2><form id="hf"><label class="fld" for="hv" style="margin-top:14px">What do you have?</label><div class="row" style="flex-wrap:nowrap"><input id="hv" autocomplete="off" enterkeyhint="done" placeholder="eggs, milk, sausage" style="flex:1;min-height:50px;border:2px solid var(--ink);border-radius:10px;background:var(--bg);padding:8px 14px"><button class="go" style="min-height:50px">Add</button></div></form>
 ${H.length?`<div class="chips">${Object.entries(have).map(([id,x])=>`<button data-unhave="${esc(id)}" aria-label="Remove ${esc(x.t)}">${esc(x.t)} ×</button>`).join('')}</div><button data-act="clearhave" style="margin-top:12px;border-color:transparent;padding-inline:0">Clear all</button>`:'<p class="soft" style="margin-top:14px">Type a few at a time with commas between them. Your list stays here for next time.</p>'}
-${H.length?`<section style="margin-top:26px"><h2>From your recipe box</h2>${m.map(({r,got,all,miss})=>`<div class="hit"><h3><a href="#${r.id}">${esc(r.n)}</a></h3><p>${miss.length?`You have ${got} of ${all} ingredients. Tap any of these you do have:`:'<b>You have everything for this one.</b>'}</p>${miss.length?`<div class="chips">${miss.map(i=>`<button data-gotit="${esc(i[2].replace(/,.*$/,''))}">${esc(i[2])}</button>`).join('')}</div>`:''}</div>`).join('')||'<p style="margin-top:10px">Nothing in your box uses these yet.</p>'}<p class="soft" style="margin-top:12px">Water, salt and pepper aren't counted. Amounts aren't checked.</p></section>
+${H.length?`<section style="margin-top:26px"><h2>From your recipe box</h2><button data-act="only" aria-pressed="${!!only}" style="margin-top:12px${only?';background:var(--ink);color:var(--bg)':''}">Only recipes I have everything for (${full.length})</button>${show.map(({r,got,all,miss})=>`<div class="hit"><h3><a href="#${r.id}">${esc(r.n)}</a></h3><p>${miss.length?`You have ${got} of ${all} ingredients. Tap any of these you do have:`:'<b>You have everything for this one.</b>'}</p>${miss.length?`<div class="chips">${miss.map(i=>`<button data-gotit="${esc(i[2].replace(/,.*$/,''))}">${esc(i[2])}</button>`).join('')}</div>`:''}</div>`).join('')||`<p style="margin-top:14px">${only&&m.length?'You don\'t have everything for any recipe yet. Tap the button again to see the closest ones and what they still need.':'Nothing in your box uses these yet.'}</p>`}<p class="soft" style="margin-top:12px">Water, salt, pepper and optional items aren't counted. Amounts aren't checked, so make sure you have enough.</p></section>
 `:''}`;
 $('#hv').value=old;if($('#lim'))$('#lim').value=limits};
 const getIdeas=async()=>{mErr='';const my=mCtl=new AbortController();const y=scrollY;makeView();scrollTo(0,y);
@@ -376,9 +387,10 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=12;
+const APP=13;
 /* what each version changed, in plain words. The App Updated message lists everything since the version last seen on this device */
 const NEWS={
+13:['What can I make? has a new button that shows only the recipes you have everything for.','Ingredient matching is stricter. Butter no longer counts as peanut butter, and milk no longer counts as condensed milk.'],
 12:['This message now tells you what changed each time the app is updated.'],
 11:['Tap Add to add your own recipes. They stay on your device and don\'t change anyone else\'s app.'],
 8:['51 more of Mom\'s recipes, for 59 in all.','The background is now always white.'],
@@ -403,7 +415,7 @@ let lock;const awake=async on=>{try{if(on)lock=await navigator.wakeLock?.request
 // ---- events
 let noteT={};
 const act={news:()=>showNews(0),newsok:()=>{ls.set('seen',APP);$('#news').hidden=true},share:async()=>{const url=location.origin+location.pathname;try{if(navigator.share)return await navigator.share({title:"Mom's recipes",url})}catch(e){if(e.name=='AbortError')return}
-try{await navigator.clipboard.writeText(url);toast('Link copied. Paste it into a message.')}catch{toast(url)}},ideas:getIdeas,stopideas:()=>mCtl?.abort(),clearhave:()=>{Object.values(have).forEach(x=>setHave(x.t,false));makeView()},read,save:saveDraft,stop:()=>ctl?.abort(),type:()=>{err='';Object.assign(draft,{stage:'review',ing:draft.ing.length?draft.ing:[1,2,3].map(()=>({a:'',n:'',k:++dk})),steps:draft.steps.length?draft.steps:[{t:'',m:0}]});keep();addView()},
+try{await navigator.clipboard.writeText(url);toast('Link copied. Paste it into a message.')}catch{toast(url)}},ideas:getIdeas,stopideas:()=>mCtl?.abort(),only:()=>{const y=scrollY;only=!only;ls.set('only',only);makeView();scrollTo(0,y);$('[data-act=only]')?.focus({preventScroll:true})},clearhave:()=>{Object.values(have).forEach(x=>setHave(x.t,false));makeView()},read,save:saveDraft,stop:()=>ctl?.abort(),type:()=>{err='';Object.assign(draft,{stage:'review',ing:draft.ing.length?draft.ing:[1,2,3].map(()=>({a:'',n:'',k:++dk})),steps:draft.steps.length?draft.steps:[{t:'',m:0}]});keep();addView()},
 ing:()=>{draft.ing.push({a:'',n:'',k:++dk});keep();addView();$('#ia-'+(draft.ing.length-1)).focus()},step:()=>{draft.steps.push({t:'',m:0});keep();addView();$('#st-'+(draft.steps.length-1)).focus()},
 drop:()=>{const D=draft,gone=unsaved(D.photos);draft=null;keep();err='';dropFiles(gone);location.hash=D.id||'home'},
 del:async()=>{const D=draft;if(!D.sureDel){D.sureDel=1;addView();const b=$('[data-act=del]');b.scrollIntoView({block:'center'});return b.focus()}
