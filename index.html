@@ -360,9 +360,9 @@ const needed=i=>!BASIC.test(i[2].toLowerCase().trim())&&!/\boptional\b|use inste
 let only=ls.get('only',false);
 // online recipes: free links that open a recipe site with these ingredients already searched. Nothing is copied from the sites
 let webOn=ls.get('web',{});
-const SITES=[['Allrecipes','Huge collection with reviews','https://www.allrecipes.com/search?q='],['Budget Bytes','Easy, low-cost recipes','https://www.budgetbytes.com/?s='],['Google','Recipes from every site','https://www.google.com/search?q=recipes+with+']];
+const SITES=[['Allrecipes','Huge collection with reviews','https://www.allrecipes.com/search?q='],['Budget Bytes','Easy, low-cost recipes','https://www.budgetbytes.com/?s='],['Spend With Pennies','Home-style comfort food and casseroles','https://www.spendwithpennies.com/?s='],['Google','Recipes from every site','https://www.google.com/search?q=recipes+with+']];
 const webBox=()=>{const E=Object.entries(have),on=E.filter(([id],i)=>webOn[id]??i<4),q=encodeURIComponent(on.map(x=>x[1].t).join(' ')).replace(/%20/g,'+'),box='display:block;border:2px solid var(--ink);border-radius:10px;padding:12px 16px;margin-top:10px;color:inherit;text-decoration:none',site=([n,d,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener" style="${box}"><b>${n} ↗</b><br><span class="soft">${d}</span></a>`;
-return `<section id="web" style="margin-top:30px"><h2>Online recipes</h2><p style="margin-top:8px">Search with these. Tap to turn one off or on. Three or four works best.</p><div class="chips">${E.map(([id,x])=>{const y=on.some(o=>o[0]==id);return `<button data-web="${esc(id)}" aria-pressed="${y}" style="${y?'background:var(--ink);color:var(--bg)':''}">${esc(x.t)}</button>`}).join('')}</div>${on.length?SITES.map(([n,d,u])=>site([n,d,u+q])).join(''):'<p style="margin-top:12px">Turn on at least one ingredient to search.</p>'}${site(['SuperCook','Finds recipes from everything in your kitchen. Tap in what you have there.','https://www.supercook.com/'])}</section>`};
+return `<section id="web" style="margin-top:30px"><h2>Online recipes</h2><p style="margin-top:8px">Search with these. Tap to turn one off or on. Three or four works best.</p><div class="chips">${E.map(([id,x])=>{const y=on.some(o=>o[0]==id);return `<button data-web="${esc(id)}" aria-pressed="${y}" style="${y?'background:var(--ink);color:var(--bg)':''}">${esc(x.t)}</button>`}).join('')}</div>${on.length?SITES.map(([n,d,u])=>site([n,d,u+q])).join(''):'<p style="margin-top:12px">Turn on at least one ingredient to search.</p>'}</section>`};
 const setHave=(t,on)=>{const id=t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60);if(!id)return;if(on)have[id]={t};else delete have[id];ls.set('have',have);save('pantry/'+id,on?{t}:null)};
 const addHave=v=>{v.split(/[,\n;]+/).map(x=>x.trim()).filter(Boolean).forEach(x=>setHave(x,true));makeView();$('#hv').focus()};
 const makeView=()=>{const H=Object.values(have).map(x=>x.t),old=$('#hv')?.value||'';
@@ -392,10 +392,11 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=14;
+const APP=15;
 /* what each version changed, in plain words. The App Updated message lists everything since the version last seen on this device */
 const NEWS={
-14:['What can I make? can now search Allrecipes, Budget Bytes, Google and SuperCook for recipes that use what you have.','Clear all is now a red button.'],
+15:['Online recipes now includes Spend With Pennies, with home-style comfort food. SuperCook was removed because it asks you to log in.'],
+14:['What can I make? can now search Allrecipes, Budget Bytes and Google for recipes that use what you have.','Clear all is now a red button.'],
 13:['What can I make? has a new button that shows only the recipes you have everything for.','Ingredient matching is stricter. Butter no longer counts as peanut butter, and milk no longer counts as condensed milk.'],
 12:['This message now tells you what changed each time the app is updated.'],
 11:['Tap Add to add your own recipes. They stay on your device and don\'t change anyone else\'s app.'],
