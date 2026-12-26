@@ -67,6 +67,8 @@ details{border-top:1px solid var(--line);padding:4px 0}summary{cursor:pointer;fo
 label.b{min-height:52px;border:2px solid var(--red);background:var(--red);color:var(--onred);border-radius:10px;padding:8px 18px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center}label.b.alt{background:none;color:var(--ink);border-color:var(--ink)}label.b input{position:absolute;opacity:0;width:1px;height:1px}label.b:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 .err{border:2px solid var(--red);border-radius:10px;padding:14px 16px;margin-top:18px}
 #zoom{position:fixed;inset:0;z-index:50;background:#000e;display:flex;flex-direction:column}#zoom .pic{flex:1;overflow:auto;display:flex}#zoom img{margin:auto;max-height:100%;cursor:zoom-in}#zoom img.xl{max-width:none;max-height:none;width:max(200vw,1300px);cursor:zoom-out}#zoom .row{padding:12px max(16px,4vw) max(14px,env(safe-area-inset-bottom));justify-content:center}#zoom button,#zoom a{background:var(--bg)}
+#news{position:fixed;inset:0;z-index:45;background:#0009;display:grid;place-items:center;padding:16px}#news>div{background:var(--bg);border-radius:14px;width:min(100%,460px);max-height:85vh;overflow:auto;padding:24px}#news h2{font-size:30px}#news li{padding:9px 0;border-bottom:1px solid var(--line)}#news .go{width:100%;margin-top:20px;min-height:52px}
+#ver button{min-height:44px;border:0;padding:0 6px;font-size:13px;font-weight:400;text-decoration:underline}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;z-index:40;font-weight:700;width:max-content;max-width:90vw}
 </style>
 <div class="w" id="back" hidden><a class="b" href="#home"><span aria-hidden="true">←</span> All recipes</a></div>
@@ -74,6 +76,7 @@ label.b{min-height:52px;border:2px solid var(--red);background:var(--red);color:
 <footer class="w" id="foot" style="padding-bottom:calc(28px + env(safe-area-inset-bottom));text-align:center"><button data-act="share">Share App</button><p class="soft" id="ver" style="margin-top:12px;font-size:13px"></p></footer>
 <div id="cook" role="dialog" aria-modal="true" aria-label="Cook mode" hidden></div>
 <div id="zoom" role="dialog" aria-modal="true" aria-label="Card photo" hidden></div>
+<div id="news" role="dialog" aria-modal="true" aria-labelledby="newsh" hidden></div>
 <div id="toast" role="status" hidden></div>
 <script>
 {
@@ -197,6 +200,8 @@ const ADDED={
 };
 let R=BASE;
 // ---- helpers
+/* has this device opened the app before? checked first, before anything is saved */
+let known=!!navigator.serviceWorker?.controller;try{known=known||Object.keys(localStorage).some(k=>k.startsWith('mr-'))}catch{}
 const $=s=>document.querySelector(s),app=$('#app'),cookEl=$('#cook');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const ls={get(k,d){try{return JSON.parse(localStorage.getItem('mr-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('mr-'+k,JSON.stringify(v))}catch{}}};
@@ -371,7 +376,19 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=11;$('#ver').textContent='Version '+APP;let checking=false;
+const APP=12;
+/* what each version changed, in plain words. The App Updated message lists everything since the version last seen on this device */
+const NEWS={
+12:['This message now tells you what changed each time the app is updated.'],
+11:['Tap Add to add your own recipes. They stay on your device and don\'t change anyone else\'s app.'],
+8:['51 more of Mom\'s recipes, for 59 in all.','The background is now always white.'],
+7:['The list shows how many recipes were found, for each category too.']};
+$('#ver').innerHTML=`Version ${APP} <button data-act="news">What's new</button>`;
+const showNews=from=>{const l=Object.keys(NEWS).map(Number).filter(v=>v>from).sort((a,b)=>b-a).flatMap(v=>NEWS[v]);if(!l.length)return;
+$('#news').innerHTML=`<div><h2 id="newsh">App Updated</h2><p class="soft" style="margin-top:4px">Version ${APP}</p><ul>${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><button class="go" data-act="newsok">Got it</button></div>`;$('#news').hidden=false;$('#news .go').focus()};
+/* someone opening the app for the first time has nothing to catch up on */
+const newsCheck=()=>{const seen=ls.get('seen',known?6:APP);if(seen<APP&&!cook)showNews(seen);else if(!cook)ls.set('seen',APP)};
+let checking=false;
 const busy2=()=>cook||timers.length||location.hash=='#add'||/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
 const checkUpdate=async()=>{if(checking)return;checking=true;try{const v=+((await(await fetch('./',{cache:'no-cache'})).text()).match(/const APP=(\d+)/)||[])[1];if(v>APP&&!busy2()&&sessionStorage.getItem('mr-tried')!=v){sessionStorage.setItem('mr-tried',v);location.reload()}}catch{}checking=false};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
@@ -385,7 +402,7 @@ setInterval(tick,500);
 let lock;const awake=async on=>{try{if(on)lock=await navigator.wakeLock?.request('screen');else{await lock?.release();lock=null}}catch{}};
 // ---- events
 let noteT={};
-const act={share:async()=>{const url=location.origin+location.pathname;try{if(navigator.share)return await navigator.share({title:"Mom's recipes",url})}catch(e){if(e.name=='AbortError')return}
+const act={news:()=>showNews(0),newsok:()=>{ls.set('seen',APP);$('#news').hidden=true},share:async()=>{const url=location.origin+location.pathname;try{if(navigator.share)return await navigator.share({title:"Mom's recipes",url})}catch(e){if(e.name=='AbortError')return}
 try{await navigator.clipboard.writeText(url);toast('Link copied. Paste it into a message.')}catch{toast(url)}},ideas:getIdeas,stopideas:()=>mCtl?.abort(),clearhave:()=>{Object.values(have).forEach(x=>setHave(x.t,false));makeView()},read,save:saveDraft,stop:()=>ctl?.abort(),type:()=>{err='';Object.assign(draft,{stage:'review',ing:draft.ing.length?draft.ing:[1,2,3].map(()=>({a:'',n:'',k:++dk})),steps:draft.steps.length?draft.steps:[{t:'',m:0}]});keep();addView()},
 ing:()=>{draft.ing.push({a:'',n:'',k:++dk});keep();addView();$('#ia-'+(draft.ing.length-1)).focus()},step:()=>{draft.steps.push({t:'',m:0});keep();addView();$('#st-'+(draft.steps.length-1)).focus()},
 drop:()=>{const D=draft,gone=unsaved(D.photos);draft=null;keep();err='';dropFiles(gone);location.hash=D.id||'home'},
@@ -426,10 +443,10 @@ if(draft&&location.hash=='#add'&&e.target.type!='file'){if(d.f)draft[d.f]=v;else
 if(e.target.id=='lim'){limits=v;ls.set('limits',v)}
 if(e.target.id=='q'){q=e.target.value;list()}
 if(e.target.id=='note'){const id=e.target.dataset.id;notes[id]=e.target.value;ls.set('notes',notes);clearTimeout(noteT[id]);noteT[id]=setTimeout(()=>{noteT[id]=0;save('notes/'+id,{text:notes[id]})},700)}});
-document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('#zoom').hidden)$('#zoom').hidden=true;else if(e.key=='Escape'&&cook){cook=null;drawCook();awake(false)}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&!$('#news').hidden)act.newsok();else if(e.key=='Escape'&&!$('#zoom').hidden)$('#zoom').hidden=true;else if(e.key=='Escape'&&cook){cook=null;drawCook();awake(false)}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id=='hf'){const v=$('#hv').value;$('#hv').value='';if(v.trim())addHave(v)}});
 addEventListener('hashchange',route);
-route();count();drawT();drawCook();
+route();count();drawT();drawCook();newsCheck();
 settled=true;loadShots();
 navigator.storage?.persist?.().catch(()=>{});
 
