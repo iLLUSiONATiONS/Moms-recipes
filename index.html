@@ -82,6 +82,14 @@ label.b{min-height:52px;border:2px solid var(--red);background:var(--red);color:
 #news{position:fixed;inset:0;z-index:45;background:#0009;display:grid;place-items:center;padding:16px}#news>div{background:var(--bg);border-radius:14px;width:min(100%,460px);max-height:85vh;overflow:auto;padding:24px}#news h2{font-size:30px}#news li{padding:9px 0;border-bottom:1px solid var(--line)}#news .go{width:100%;margin-top:20px;min-height:52px}
 #ver button{min-height:44px;border:0;padding:0 6px;font-size:13px;font-weight:400;text-decoration:underline}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;z-index:40;font-weight:700;width:max-content;max-width:90vw}
+/* 3D look: buttons lit from the top with a solid lower edge, that press in. Looks only, no sizes change. */
+:is(button,a.b,label.b):not(.tile button,.cards button,#ver button,#timers button){box-shadow:inset 0 2px 1px #ffffffb3,inset 0 -3px 0 #211c1724,0 3px 7px #211c1738;background-image:linear-gradient(#ffffff80,#ffffff00 50%,#211c1712)}
+:is(button.go,label.b:not(.alt)):not(#x){box-shadow:inset 0 2px 1px #ffffff73,inset 0 -3px 0 #00000038,0 4px 9px #c4202f59;background-image:linear-gradient(#ffffff40,#ffffff00 50%,#0000001a)}
+button[aria-pressed=true]:not(#x){box-shadow:inset 0 3px 6px #000000a6;background-image:none}
+:is(button,a.b,label.b):not(.tile button,.cards button,#ver button,#timers button,:disabled):active{transform:translateY(2px);box-shadow:inset 0 3px 7px #211c1766}
+.make,.ask,.idea{box-shadow:inset 0 2px 1px #ffffffa6,inset 0 -3px 0 #211c171f,0 4px 10px #211c1733;background-image:linear-gradient(#ffffff66,#ffffff00 55%)}a.make:active{transform:translateY(2px);box-shadow:inset 0 3px 7px #211c1759}
+.tile img,.cards img{box-shadow:0 1px 0 #fff inset,0 5px 11px #211c1759}#q,textarea,.fld input{box-shadow:inset 0 2px 5px #211c1726}#saybar{box-shadow:0 -4px 14px #211c172e}
+@media (prefers-reduced-motion:reduce){:is(button,a.b,label.b,a.make):active{transform:none!important}}
 </style>
 <div class="w" id="back" hidden><a class="b" href="#home"><span aria-hidden="true">←</span> All recipes</a></div>
 <main class="w" id="app"></main>
@@ -479,9 +487,10 @@ const doc={n:x.n,c:x.c,src:'claude',prep:x.prep||0,total:x.total||0,time:x.time,
 try{const d=db||await cap('db');if(!d)throw 0;await d.doc('recipes/'+id).set(doc)}catch{return toast("Couldn't save it. Try again.")}
 docs[id]=doc;ls.set('docs',docs);merge();ideas.splice(i,1);ls.set('ideas',ideas);location.hash=id;toast('Saved')};
 // ---- updates: raise APP by 1 with every change; an open app reloads itself when it comes back to the front
-const APP=25;
+const APP=26;
 /* what each version changed, in plain words. The App Updated message lists everything since the version last seen on this device */
 const NEWS={
+26:["Buttons have a new 3D look."],
 25:['Added Homemade Hot Cocoa Mix.'],
 24:['Added Cake Mix Cookies.'],
 23:['Read aloud now stays at the bottom of the screen while you scroll, and you can pause and resume it.','Recipes are read in sections: Overview, Ingredients, Steps and more. Tap a section to hear just from there.'],
